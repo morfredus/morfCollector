@@ -35,6 +35,12 @@ struct ManifestSource {
     QString        credentialsRef;   // reference vers le coffre (CONTRAT.md §1.5)
     QJsonObject    schedule;         // cadence souhaitee
     QJsonObject    retention;        // politique de conservation (CONTRAT.md §5.4)
+
+    // Parse UNE source (meme format que dans un manifeste). Sert au parsing du
+    // manifeste ET a la relecture du registre persiste au demarrage.
+    static bool parse(const QJsonObject& o, ManifestSource& out, QString& error);
+    // Serialisation symetrique (format du manifeste), pour la persistance.
+    QJsonObject toJson() const;
 };
 
 // Identite du fournisseur (CONTRAT.md §1.2). `instance` = domaine de propriete.

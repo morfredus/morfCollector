@@ -255,6 +255,14 @@ QByteArray HttpServer::route(const QByteArray& method, const QString& path,
     }
 
     // ---- Objets -------------------------------------------------------------
+    // POST /objects/{id}/consume : accuse de reception du consommateur autoritaire.
+    if (seg.size() == 3 && seg[0] == "objects" && seg[2] == "consume") {
+        if (method != "POST") { set(405, "Method Not Allowed"); return errorBody("use POST"); }
+        const QString objectId = QUrl::fromPercentEncoding(seg[1].toUtf8());
+        const QString by = QJsonDocument::fromJson(body).object().value("by").toString();
+        if (!m_collector->consumeObject(objectId, by)) { set(404, "Not Found"); return errorBody("objet inconnu"); }
+        return toJson(QJsonObject{ {"status", "consumed"}, {"object_id", objectId} });
+    }
     if (seg.size() == 2 && seg[0] == "objects") {
         // GET /objects/{id} est servi en binaire dans handleRequest (avant route).
         const QString objectId = QUrl::fromPercentEncoding(seg[1].toUtf8());

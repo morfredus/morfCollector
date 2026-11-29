@@ -20,6 +20,10 @@
 #include <QFuture>
 #include <QFutureWatcher>
 #include <QSet>
+#include <QDir>
+#include <QSaveFile>
+#include <QJsonDocument>
+#include <QDebug>
 #include <QHash>
 #include <utility>
 
@@ -95,10 +99,15 @@ CollectResult runJob(IConnector* connector, const QJsonObject& params,
 Collector::Collector(QString dataRoot, QString vaultRoot, QStringList fsAllowedRoots,
                      QObject* parent)
     : QObject(parent),
+      m_registryPath(QDir(dataRoot).filePath(QStringLiteral("registry.json"))),
       m_store(dataRoot),
       m_vault(vaultRoot) {
     m_store.init();
     m_vault.init();
+    // Reprise du registre AVANT l'ordonnanceur : un redemarrage ne doit jamais
+    // rendre le collecteur amnesique (sinon plus aucune collecte tant que le
+    // fournisseur, p. ex. SiteWatch, n'est pas relance et ne re-pousse pas).
+    loadRegistry();
 
     // Plan de donnees : enregistrement des connecteurs. Chacun declare sa
     // capacite, surfacee dans /status (CONTRAT.md §2, §7.2).
@@ -132,6 +141,29 @@ Collector::~Collector() {
         delete c;
 }
 
+// Le registre ne contient AUCUN secret (params de connexion non sensibles et
+// credentials_ref, jamais les secrets : ils restent dans le coffre chiffre).
+void Collector::saveRegistry() {
+    QSaveFile f(m_registryPath);
+    const QByteArray bytes = QJsonDocument(m_sources.toJson()).toJson(QJsonDocument::Indented);
+    if (!f.open(QIODevice::WriteOnly) || f.write(bytes) != bytes.size() || !f.commit())
+        qWarning().noquote() << "morfCollector : registre non persiste :" << m_registryPath;
+}
+
+void Collector::loadRegistry() {
+    QFile f(m_registryPath);
+    if (!f.open(QIODevice::ReadOnly))
+        return;   // premier demarrage (ou mise a jour depuis < 0.12) : registre vide
+    QJsonParseError pe;
+    const QJsonDocument doc = QJsonDocument::fromJson(f.readAll(), &pe);
+    if (pe.error != QJsonParseError::NoError || !doc.isObject()) {
+        qWarning().noquote() << "morfCollector : registre illisible, ignore :" << m_registryPath;
+        return;
+    }
+    m_sources.fromJson(doc.object());
+    qInfo().noquote() << "morfCollector : registre repris," << m_sources.count() << "source(s)";
+}
+
 void Collector::registerConnector(IConnector* c) {
     if (c)
         m_connectors.insert(c->name(), c);
@@ -149,6 +181,8 @@ void Collector::applyManifest(const QJsonObject& root, int& httpCode, QJsonObjec
     }
 
     const SourceRegistry::ApplyResult r = m_sources.apply(manifest);
+    if (r.status == SourceRegistry::Apply::Applied)
+        saveRegistry();
     switch (r.status) {
         case SourceRegistry::Apply::Applied:
             httpCode = 200;
@@ -347,6 +381,7 @@ void Collector::startCollection(Source* s) {
         s2->setLastCollectTs(QDateTime::currentSecsSinceEpoch());
         s2->clearLastError();
         s2->setOperationalState(OperationalState::Waiting);
+        saveRegistry();   // la derniere collecte doit survivre a un redemarrage
     });
 
     const QFuture<CollectResult> job = QtConcurrent::run(runJob, connector, params, creds, knownSizes);
@@ -389,6 +424,7 @@ bool Collector::suspend(const QString& id) {
     if (!s)
         return false;
     s->operatorSuspend();
+    saveRegistry();
     return true;
 }
 
@@ -397,6 +433,7 @@ bool Collector::resume(const QString& id) {
     if (!s)
         return false;
     s->operatorResume();
+    saveRegistry();
     return true;
 }
 
@@ -417,6 +454,10 @@ Collector::Op Collector::collectNow(const QString& id, QJsonObject& out) {
         {"detail", "collecte lancee ; suivre l'etat via GET /sources/{id}"},
     };
     return Op::Done;   // -> 202 Accepted
+}
+
+bool Collector::consumeObject(const QString& objectId, const QString& by) {
+    return m_store.markConsumed(objectId, by);
 }
 
 bool Collector::deleteObject(const QString& objectId) {
@@ -440,6 +481,7 @@ Collector::Op Collector::deleteSource(const QString& id) {
         return Op::Conflict;   // seule une source RETIRED se supprime (CONTRAT.md §6.3)
     m_store.removeAll(id);
     m_sources.remove(id);
+    saveRegistry();
     return Op::Done;
 }
 

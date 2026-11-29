@@ -535,6 +535,7 @@ le client ne modifie jamais un fichier directement.
 | `POST` | `/sources/{id}/collect` | Collecte immédiate (asynchrone). | `202`, `404`, `409` |
 | `POST` | `/sources/{id}/suspend` | Suspend (override opérateur). | `200`, `404` |
 | `POST` | `/sources/{id}/resume` | Reprend. | `200`, `404` |
+| `POST` | `/objects/{object_id}/consume` | **Accusé de réception** : le consommateur autoritaire (corps `{"by":"SiteWatch"}`) déclare détenir l'objet. L'objet devient `consumed: true` (obsolète côté collecteur) mais **reste conservé** ; une recollecte du même nom crée un état non consommé. Idempotent. | `200`, `404` |
 | `DELETE` | `/objects/{object_id}` | Supprime **un** objet. Irréversible. | `200`, `404` |
 | `DELETE` | `/sources/{id}/objects` | Supprime **toutes** les copies d'une source. Irréversible. | `200`, `404` |
 | `DELETE` | `/sources/{id}` | Supprime définitivement une source `RETIRED` et son historique. | `200`, `404`, `409` |

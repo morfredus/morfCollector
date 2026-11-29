@@ -11,6 +11,45 @@
 
 namespace morfcollector {
 
+bool ManifestSource::parse(const QJsonObject& o, ManifestSource& out, QString& error) {
+    ManifestSource s;
+    s.sourceId = o.value(QStringLiteral("source_id")).toString();
+    if (s.sourceId.isEmpty()) {
+        error = QStringLiteral("une source sans source_id");
+        return false;
+    }
+
+    const QJsonObject connector = o.value(QStringLiteral("connector")).toObject();
+    s.connector.name = connector.value(QStringLiteral("name")).toString();
+    if (s.connector.name.isEmpty()) {
+        error = QStringLiteral("source %1 : connector.name requis").arg(s.sourceId);
+        return false;
+    }
+    s.connector.version = connector.value(QStringLiteral("version")).toInt(1);
+
+    s.label          = o.value(QStringLiteral("label")).toString(s.sourceId);
+    s.enabled        = o.value(QStringLiteral("enabled")).toBool(true);
+    s.params         = o.value(QStringLiteral("params")).toObject();
+    s.credentialsRef = o.value(QStringLiteral("credentials_ref")).toString();
+    s.schedule       = o.value(QStringLiteral("schedule")).toObject();
+    s.retention      = o.value(QStringLiteral("retention")).toObject();
+    out = s;
+    return true;
+}
+
+QJsonObject ManifestSource::toJson() const {
+    return QJsonObject{
+        {"source_id", sourceId},
+        {"label", label},
+        {"enabled", enabled},
+        {"connector", QJsonObject{ {"name", connector.name}, {"version", connector.version} }},
+        {"params", params},
+        {"credentials_ref", credentialsRef},
+        {"schedule", schedule},
+        {"retention", retention},
+    };
+}
+
 bool Manifest::parse(const QJsonObject& root, Manifest& out, QString& error) {
     out = Manifest{};
 
@@ -45,29 +84,9 @@ bool Manifest::parse(const QJsonObject& root, Manifest& out, QString& error) {
     // --- sources -------------------------------------------------------------
     const QJsonArray sources = root.value(QStringLiteral("sources")).toArray();
     for (const QJsonValue& v : sources) {
-        const QJsonObject o = v.toObject();
-
         ManifestSource s;
-        s.sourceId = o.value(QStringLiteral("source_id")).toString();
-        if (s.sourceId.isEmpty()) {
-            error = QStringLiteral("une source sans source_id");
+        if (!ManifestSource::parse(v.toObject(), s, error))
             return false;
-        }
-
-        const QJsonObject connector = o.value(QStringLiteral("connector")).toObject();
-        s.connector.name = connector.value(QStringLiteral("name")).toString();
-        if (s.connector.name.isEmpty()) {
-            error = QStringLiteral("source %1 : connector.name requis").arg(s.sourceId);
-            return false;
-        }
-        s.connector.version = connector.value(QStringLiteral("version")).toInt(1);
-
-        s.label          = o.value(QStringLiteral("label")).toString(s.sourceId);
-        s.enabled        = o.value(QStringLiteral("enabled")).toBool(true);
-        s.params         = o.value(QStringLiteral("params")).toObject();
-        s.credentialsRef = o.value(QStringLiteral("credentials_ref")).toString();
-        s.schedule       = o.value(QStringLiteral("schedule")).toObject();
-        s.retention      = o.value(QStringLiteral("retention")).toObject();
 
         out.sources.push_back(s);
     }

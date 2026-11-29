@@ -131,6 +131,18 @@ bool ObjectStore::contains(const QString& objectId) const {
     return m_objects.contains(objectId);
 }
 
+bool ObjectStore::markConsumed(const QString& objectId, const QString& by) {
+    auto it = m_objects.find(objectId);
+    if (it == m_objects.end())
+        return false;
+    if (it->consumedAt == 0) {   // idempotent : un 2e accuse ne change rien
+        it->consumedAt = QDateTime::currentSecsSinceEpoch();
+        it->consumedBy = by;
+        writeIndex();
+    }
+    return true;
+}
+
 bool ObjectStore::removeObject(const QString& objectId) {
     auto it = m_objects.constFind(objectId);
     if (it == m_objects.constEnd())
@@ -275,6 +287,8 @@ bool ObjectStore::loadIndex() {
         o.hash         = j.value("hash").toString();
         o.collectedAt  = static_cast<qint64>(j.value("collected_at").toDouble());
         o.period       = j.value("period").toString();
+        o.consumedAt   = static_cast<qint64>(j.value("consumed_at").toDouble());
+        o.consumedBy   = j.value("consumed_by").toString();
         if (!o.objectId.isEmpty())
             m_objects.insert(o.objectId, o);
     }

@@ -3,6 +3,22 @@
 Le format s'inspire de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/)
 et du [versionnage sémantique](https://semver.org/lang/fr/).
 
+## [0.13.0] - 2026-11-29
+
+### Added
+
+- **Acknowledgement of receipt** (`POST /objects/{object_id}/consume`, body `{"by":"SiteWatch"}`): the authoritative consumer declares it holds the object. Objects expose `consumed`, `consumed_at`, `consumed_by`. A consumed object is obsolete on the collector side but is **kept** (never deleted); collecting the same name again creates a new, unconsumed state. Idempotent and persisted in the index. Documented in `docs/fr/CONTRAT.md`.
+
+## [0.12.0] - 2026-11-29
+
+### Fixed
+
+- **A restart no longer makes the collector amnesiac.** Sources, per-provider (generation, revision) state, operator suspensions and the last collection time lived in memory only: after a restart (e.g. an update) the collector knew nothing to collect and stayed idle until the provider (SiteWatch) pushed its manifest again, so nothing was collected while SiteWatch was closed (GitHub traffic and web logs missed on 2026-11-28). The registry is now persisted in `data/registry.json` (no secret inside) and reloaded at startup; the scheduler then catches up any missed daily collection.
+
+### Added
+
+- `tests/test_registry.cpp`: registry round trip across a restart (suspension kept, stale revision still refused).
+
 ## [0.11.1] - 2026-11-26
 
 ### Fixed

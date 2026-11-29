@@ -24,6 +24,7 @@ Sous la racine d'état, deux sous-dossiers **séparés** :
   data/              objets collectés + index JSON (la source de vérité)
     objects/
     index.json
+    registry.json    registre des sources + état fournisseurs (relu au démarrage, sans secret)
   vault/             coffre chiffré des secrets
     vault.key        clé de chiffrement (générée à l'installation, mode 600)
     vault.enc        secrets chiffrés au repos (AES-256-GCM)

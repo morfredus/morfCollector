@@ -63,6 +63,8 @@ public:
     bool resume(const QString& id);
     Op   collectNow(const QString& id, QJsonObject& out);
     bool deleteObject(const QString& objectId);
+    // Accuse de reception d'un objet par son consommateur (CONTRAT.md §6.3).
+    bool consumeObject(const QString& objectId, const QString& by);
     Op   deleteSourceObjects(const QString& id, int& removed);
     Op   deleteSource(const QString& id);
 
@@ -91,12 +93,15 @@ private:
     // cette source est deja en cours. Le commit (ecriture dans l'ObjectStore, mise
     // a jour de l'etat) se fait sur le thread principal, a la fin du travail.
     void startCollection(Source* s);
+    void saveRegistry();                     // persiste sources + etat fournisseurs
+    void loadRegistry();                     // relit le registre au demarrage
     void onSchedulerTick();                  // collectes planifiees dues
     QJsonObject enrich(const Source* s, bool detail) const;  // + stats du store
     // Source connue pour la LECTURE : presente dans le manifeste OU dans l'index
     // (objets conserves). Voir la note dans Collector.cpp.
     bool isKnownSource(const QString& id) const;
 
+    QString                      m_registryPath;   // <data>/registry.json
     SourceRegistry               m_sources;
     ObjectStore                  m_store;
     Vault                        m_vault;           // coffre chiffre des secrets

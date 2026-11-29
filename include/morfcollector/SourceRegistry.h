@@ -60,6 +60,14 @@ public:
     QList<Source*> all();               // iteration (ordre non garanti)
     bool           remove(const QString& sourceId);   // suppression definitive
 
+    // --- Persistance ----------------------------------------------------------
+    // Le registre (sources + etat (generation, revision) par fournisseur) doit
+    // survivre a un redemarrage : sinon le collecteur oublie ce qu'il doit
+    // collecter et reste inerte jusqu'au prochain push du fournisseur (absent
+    // si son application est fermee).
+    QJsonObject toJson() const;
+    bool        fromJson(const QJsonObject& root);   // remplace le contenu
+
     // --- Vues / metriques ----------------------------------------------------
     QJsonObject metrics() const;                    // resume pour /status
 

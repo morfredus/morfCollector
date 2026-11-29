@@ -187,6 +187,9 @@ enable_testing()
 add_executable(test_guards tests/test_guards.cpp)
 target_link_libraries(test_guards PRIVATE morfCollector::morfCollector Qt6::Core)
 add_test(NAME guards COMMAND test_guards)
+add_executable(test_registry tests/test_registry.cpp)
+target_link_libraries(test_registry PRIVATE morfCollector::morfCollector morfBeacon::morfBeacon Qt6::Core)
+add_test(NAME registry COMMAND test_registry)
 
 # --- Exemple (compile seulement en build autonome, pas via add_subdirectory) -
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)

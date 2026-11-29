@@ -57,6 +57,9 @@ public:
 
     // --- Retention (purge de la copie locale) --------------------------------
     // policy : { "mode": "keep_forever" | "keep_days" | "keep_size", ... }
+    // Accuse de reception : marque l'objet consomme par `by` (idempotent).
+    bool markConsumed(const QString& objectId, const QString& by);
+
     int applyRetention(const QString& sourceId, const QJsonObject& policy);
 
     // --- Totaux (pour /status) ----------------------------------------------

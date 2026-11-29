@@ -68,6 +68,13 @@ public:
     void   setLastError(const QString& e) { m_lastError = e; }
     void   clearLastError() { m_lastError.clear(); }
 
+    // --- Persistance (registre relu au demarrage) ----------------------------
+    // Etat DURABLE uniquement : definition, propriete, drapeaux de suspension,
+    // derniere collecte. L'etat operationnel et la derniere erreur sont
+    // volatils (reconstruits par la prochaine collecte).
+    QJsonObject stateJson() const;
+    static bool fromState(const QJsonObject& o, Source& out);
+
     // --- Vues JSON (etat seul ; compteurs injectes par le Collector) ---------
     QJsonObject summaryJson() const;  // GET /sources (liste)
     QJsonObject detailJson() const;   // GET /sources/{id} (dont le triplet)

@@ -95,6 +95,42 @@ bool SourceRegistry::remove(const QString& sourceId) {
     return m_sources.remove(sourceId) > 0;
 }
 
+QJsonObject SourceRegistry::toJson() const {
+    QJsonArray sources;
+    for (const Source& s : m_sources)
+        sources.append(s.stateJson());
+    QJsonArray providers;
+    for (auto it = m_providers.constBegin(); it != m_providers.constEnd(); ++it) {
+        providers.append(QJsonObject{
+            {"instance", it.key()},
+            {"generation", it->generation},
+            {"revision", static_cast<double>(it->revision)},
+        });
+    }
+    return QJsonObject{ {"version", 1}, {"sources", sources}, {"providers", providers} };
+}
+
+bool SourceRegistry::fromJson(const QJsonObject& root) {
+    QHash<QString, Source> sources;
+    for (const QJsonValue& v : root.value(QStringLiteral("sources")).toArray()) {
+        Source s;
+        if (Source::fromState(v.toObject(), s))
+            sources.insert(s.id(), s);
+    }
+    QHash<QString, ProviderState> providers;
+    for (const QJsonValue& v : root.value(QStringLiteral("providers")).toArray()) {
+        const QJsonObject o = v.toObject();
+        const QString instance = o.value(QStringLiteral("instance")).toString();
+        if (instance.isEmpty())
+            continue;
+        providers.insert(instance, { o.value(QStringLiteral("generation")).toString(),
+                                     static_cast<qint64>(o.value(QStringLiteral("revision")).toDouble(-1)) });
+    }
+    m_sources   = sources;
+    m_providers = providers;
+    return true;
+}
+
 QJsonObject SourceRegistry::metrics() const {
     int active = 0;
     for (const Source& s : m_sources) {

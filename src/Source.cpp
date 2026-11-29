@@ -43,6 +43,33 @@ AdminState Source::adminState() const {
     return AdminState::Active;
 }
 
+QJsonObject Source::stateJson() const {
+    return QJsonObject{
+        {"definition", m_def.toJson()},
+        {"provider_instance", m_providerInstance},
+        {"present", m_present},
+        {"manifest_enabled", m_manifestEnabled},
+        {"operator_suspended", m_operatorSuspended},
+        {"last_collect_ts", static_cast<double>(m_lastCollectTs)},
+    };
+}
+
+bool Source::fromState(const QJsonObject& o, Source& out) {
+    ManifestSource def;
+    QString error;
+    if (!ManifestSource::parse(o.value(QStringLiteral("definition")).toObject(), def, error))
+        return false;
+    Source s(def, o.value(QStringLiteral("provider_instance")).toString());
+    s.m_present           = o.value(QStringLiteral("present")).toBool(true);
+    s.m_manifestEnabled   = o.value(QStringLiteral("manifest_enabled")).toBool(def.enabled);
+    s.m_operatorSuspended = o.value(QStringLiteral("operator_suspended")).toBool(false);
+    s.m_lastCollectTs     = static_cast<qint64>(o.value(QStringLiteral("last_collect_ts")).toDouble());
+    // Une source rechargee attend son echeance (le planificateur la reprend).
+    s.m_operational = s.m_present ? OperationalState::Waiting : OperationalState::Idle;
+    out = s;
+    return true;
+}
+
 QJsonObject Source::summaryJson() const {
     QJsonObject o;
     o["source_id"]   = m_def.sourceId;

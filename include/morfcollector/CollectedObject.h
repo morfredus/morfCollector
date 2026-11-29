@@ -24,6 +24,11 @@ struct CollectedObject {
     QString hash;           // sha256 hex (integrite, deduplication)
     qint64  collectedAt = 0;// date de recuperation (epoch s)
     QString period;         // periode couverte ("YYYY-MM-DD"), fournie, pas inferee
+    // Accuse de reception du consommateur autoritaire (p. ex. SiteWatch) : 0 = jamais
+    // consomme. Un objet consomme est OBSOLETE (son consommateur le detient) mais
+    // reste conserve ; recollecter le meme nom cree un nouvel etat NON consomme.
+    qint64  consumedAt = 0;
+    QString consumedBy;
 
     // Vue d'index (metadonnees non sensibles). N'expose PAS storedPath.
     QJsonObject toJson() const {
@@ -35,6 +40,9 @@ struct CollectedObject {
             {"hash", hash},
             {"collected_at", static_cast<double>(collectedAt)},
             {"period", period},
+            {"consumed", consumedAt > 0},
+            {"consumed_at", static_cast<double>(consumedAt)},
+            {"consumed_by", consumedBy},
         };
     }
 };
